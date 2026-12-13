@@ -1,0 +1,53 @@
+defmodule LemieuxWordCount.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :lemieux_word_count,
+      version: "0.1.0",
+      elixir: "~> 1.19",
+      description: "A local word-count tool and reference extension for Lemieux and lmx",
+      package: [
+        licenses: ["Apache-2.0"],
+        links: %{"GitHub" => "https://github.com/houllette/lemieux_word_count"},
+        files: ~w(lib mix.exs README.md LICENSE NOTICE lmx)
+      ],
+      aliases: [bundle: ["compile", &bundle/1]],
+      deps: [lemieux()]
+    ]
+  end
+
+  # Lemieux 1.4 supports local bundles. The package-aware builder also
+  # records the runtime requirements. Keep the 1.4 path only for projects
+  # whose sole runtime dependency is Lemieux.
+  defp bundle(_) do
+    if match?({:ok, _}, Mix.Tasks.Lmx.Extension.Build.options(["--package"])) do
+      Mix.Task.run("lmx.extension.build", ["--package"])
+    else
+      config = project()
+      [{:lemieux, range}] = config[:deps]
+      output = Path.join("lmx", "otp-#{System.otp_release()}")
+      Mix.Task.run("lmx.extension.build", ["--output", output])
+      file = Path.join(output, "extension.json")
+      manifest = JSON.decode!(File.read!(file))
+
+      package = %{
+        "name" => Atom.to_string(config[:app]),
+        "version" => config[:version],
+        "lemieux" => range,
+        "requires" => %{}
+      }
+
+      File.write!(file, JSON.encode!(Map.put(manifest, "package", package)))
+    end
+  end
+
+  # The Lemieux compatibility job checks this pinned repository against
+  # the candidate host. A production build always uses the published spec.
+  defp lemieux do
+    case {Mix.env(), System.get_env("LEMIEUX_EXTENSION_BASE")} do
+      {:test, path} when is_binary(path) -> {:lemieux, path: path}
+      _ -> {:lemieux, "~> 1.4"}
+    end
+  end
+end

@@ -1,0 +1,7 @@
+/_build/
+/deps/
+/tmp/
+/.env
+/*.tar
+/doc/
+/lmx/
