@@ -38,6 +38,17 @@ defmodule LemieuxWordCount.MixProject do
         "requires" => %{}
       }
 
+      # Remove compiler paths and debug data from the staged copy only.
+      ebin = Path.join(output, hd(manifest["ebin"]))
+
+      for file <- File.ls!(ebin), String.ends_with?(file, ".beam") do
+        path = Path.join(ebin, file)
+        {:ok, _, chunks} = :beam_lib.all_chunks(String.to_charlist(path))
+        kept = Enum.reject(chunks, &(elem(&1, 0) in [~c"CInf", ~c"Dbgi"]))
+        {:ok, bytes} = :beam_lib.build_module(kept)
+        File.write!(path, bytes)
+      end
+
       File.write!(file, JSON.encode!(Map.put(manifest, "package", package)))
     end
   end
